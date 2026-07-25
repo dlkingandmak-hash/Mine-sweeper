@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Sweeper</title>
+<style>
+  @font-face {
+    font-family: 'DSEG';
+    src: local('Courier New');
+  }
+
+  :root {
+    --bg: #14171b;
+    --panel: #1f242b;
+    --panel-raised: #2a313a;
+    --bezel: #0c0e11;
+    --amber: #ffb300;
+    --amber-dim: #4a3a12;
+    --tile-up-a: #5b6b78;
+    --tile-up-b: #46545f;
+    --tile-down: #2c333a;
+    --grid-line: #171b1f;
+    --mine-red: #ff5a52;
+    --flag: #ff9142;
+    --text: #d9dee3;
+    --text-dim: #7c8791;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    min-height: 100vh;
+  }
+
+  .device {
+    width: 100%;
+    max-width: 420px;
+    background: linear-gradient(160deg, #23282f, #181c21);
+    border-radius: 28px;
+    padding: 18px 16px 22px;
+    box-shadow:
+      0 0 0 1px #0a0c0e,
+      0 20px 50px rgba(0,0,0,0.55),
+      inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+
+  .brand {
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 0.32em;
+    color: var(--text-dim);
+    font-weight: 600;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .console {
+    background: var(--bezel);
+    border-radius: 16px;
+    padding: 10px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+    margin-bottom: 12px;
+  }
+
+  .readout-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 6px 12px;
+  }
+
+  .led {
+    background: #0a0c0e;
+    border-radius: 8px;
+    padding: 6px 10px;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 74px;
+  }
+
+  .led-label {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: #566169;
+    font-weight: 700;
+  }
+
+  .led-digits {
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: var(--amber);
+    text-shadow: 0 0 8px rgba(255,179,0,0.55);
+    min-width: 54px;
+    text-align: right;
+  }
+
+  .face-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(160deg, var(--tile-up-a), var(--tile-up-b));
+    box-shadow:
+      inset 0 2px 1px rgba(255,255,255,0.25),
+      inset 0 -3px 4px rgba(0,0,0,0.35),
+      0 3px 6px rgba(0,0,0,0.4);
+    font-size: 22px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #1a1f24;
+  }
+  .face-btn:active { transform: translateY(1px) scale(0.96); }
+
+  .grid-wrap {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 8px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+  }
+
+  .zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .zoom-btn {
+    width: 34px;
+    height: 30px;
+    border-radius: 8px;
+    border: none;
+    background: var(--panel-raised);
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .zoom-btn:active { filter: brightness(0.9); }
+
+  .zoom-label {
+    flex: 1;
+    text-align: center;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-dim);
+  }
+
+  .zoom-reset-btn {
+    padding: 0 10px;
+    height: 30px;
+    border-radius: 8px;
+    border: none;
+    background: var(--panel-raised);
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .grid-viewport {
+    overflow: hidden;
+    max-height: 64vh;
+    border-radius: 6px;
+    touch-action: none;
+    position: relative;
+  }
+
+  #grid {
+    display: grid;
+    gap: 2px;
+    background: var(--grid-line);
+    border-radius: 6px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    background: linear-gradient(160deg, var(--tile-up-a), var(--tile-up-b));
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,0.22),
+      inset 0 -3px 0 rgba(0,0,0,0.28);
+    position: relative;
+    cursor: pointer;
+  }
+  .cell.pressed { filter: brightness(0.9); }
+
+  .cell.revealed {
+    background: var(--tile-down);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+    cursor: default;
+  }
+
+  .cell.mine { background: var(--mine-red); }
+  .cell.mine.exploded { background: #ff2f26; }
+
+  .cell .flag-icon, .cell .mine-icon {
+    width: 60%;
+    height: 60%;
+    display: block;
+  }
+
+  .n1 { color: #6fb3ff; }
+  .n2 { color: #7ed492; }
+  .n3 { color: #ff8f7a; }
+  .n4 { color: #b79bff; }
+  .n5 { color: #ffb37a; }
+  .n6 { color: #6fe0d0; }
+  .n7 { color: #d9dee3; }
+  .n8 { color: #9aa5ad; }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .diff-btn {
+    flex: 1;
+    padding: 10px 0;
+    border-radius: 10px;
+    border: none;
+    background: var(--panel-raised);
+    color: var(--text-dim);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .diff-btn.active {
+    background: var(--amber-dim);
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1px rgba(255,179,0,0.4);
+  }
+
+  .mode-btn {
+    flex: 1;
+    padding: 9px 0;
+    border-radius: 10px;
+    border: none;
+    background: var(--panel-raised);
+    color: var(--text-dim);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .mode-btn.active {
+    background: #1f3a2e;
+    color: #7ed492;
+    box-shadow: inset 0 0 0 1px rgba(126,212,146,0.4);
+  }
+  .mode-btn.trophy-btn.active {
+    background: var(--amber-dim);
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1px rgba(255,179,0,0.4);
+  }
+
+  .leaderboard {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-top: 10px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+  }
+  .leaderboard-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+  .leaderboard-title span { color: var(--amber); }
+  .leaderboard-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .leaderboard-list li {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.02);
+  }
+  .leaderboard-list li:first-child {
+    background: var(--amber-dim);
+    color: var(--amber);
+  }
+  .leaderboard-empty {
+    font-size: 12px;
+    color: var(--text-dim);
+    padding: 4px 8px;
+  }
+
+  .status-line {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-top: 10px;
+    min-height: 18px;
+    letter-spacing: 0.02em;
+  }
+  .status-line.win { color: #7ed492; }
+  .status-line.lose { color: var(--mine-red); }
+
+  .hint {
+    text-align: center;
+    font-size: 10.5px;
+    color: #4d565e;
+    margin-top: 4px;
+    letter-spacing: 0.02em;
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="brand">◆ Sweeper Kit ◆</div>
+
+  <div class="console">
+    <div class="readout-row">
+      <div class="led">
+        <span class="led-label">MINES</span>
+        <span class="led-digits" id="mineCount">010</span>
+      </div>
+      <button class="face-btn" id="faceBtn">🙂</button>
+      <div class="led">
+        <span class="led-label">TIME</span>
+        <span class="led-digits" id="timer">000</span>
+      </div>
+    </div>
+
+    <div class="grid-wrap">
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="zoomOutBtn">－</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="zoom-btn" id="zoomInBtn">＋</button>
+        <button class="zoom-reset-btn" id="zoomResetBtn">RESET</button>
+      </div>
+      <div class="grid-viewport" id="gridViewport">
+        <div id="grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="diff-btn" data-level="easy">EASY 8×8</button>
+    <button class="diff-btn active" data-level="medium">MED 10×10</button>
+    <button class="diff-btn" data-level="hard">HARD 12×14</button>
+    <button class="diff-btn" data-level="expert">EXPERT 13×16</button>
+  </div>
+
+  <div class="controls">
+    <button class="mode-btn active" id="modeRevealBtn">👆 TAP REVEALS</button>
+    <button class="mode-btn" id="modeFlagBtn">🚩 TAP FLAGS</button>
+    <button class="mode-btn trophy-btn" id="leaderboardBtn">🏆 BEST</button>
+  </div>
+
+  <div class="leaderboard" id="leaderboard" hidden>
+    <div class="leaderboard-title">Top 10 · <span id="leaderboardLevel">Medium</span></div>
+    <ol class="leaderboard-list" id="leaderboardList"></ol>
+  </div>
+
+  <div class="status-line" id="statusLine">Tap to reveal · hold to flag</div>
+  <div class="hint">Tap a number to auto-flag/clear its neighbors · every board is solvable without guessing</div>
+</div>
+
+<script>
+(function() {
+  const LEVELS = {
+    easy:   { rows: 8,  cols: 8,  mines: 10 },
+    medium: { rows: 10, cols: 10, mines: 16 },
+    hard:   { rows: 14, cols: 12, mines: 32 },
+    expert: { rows: 16, cols: 13, mines: 42 }
+  };
+
+  const gridEl = document.getElementById('grid');
+  const gridViewport = document.getElementById('gridViewport');
+  const zoomInBtn = document.getElementById('zoomInBtn');
+  const zoomOutBtn = document.getElementById('zoomOutBtn');
+  const zoomResetBtn = document.getElementById('zoomResetBtn');
+  const zoomLabel = document.getElementById('zoomLabel');
+  const mineCountEl = document.getElementById('mineCount');
+  const timerEl = document.getElementById('timer');
+  const faceBtn = document.getElementById('faceBtn');
+  const statusLine = document.getElementById('statusLine');
+  const diffBtns = document.querySelectorAll('.diff-btn');
+  const modeRevealBtn = document.getElementById('modeRevealBtn');
+  const modeFlagBtn = document.getElementById('modeFlagBtn');
+  const leaderboardBtn = document.getElementById('leaderboardBtn');
+  const leaderboardPanel = document.getElementById('leaderboard');
+  const leaderboardList = document.getElementById('leaderboardList');
+  const leaderboardLevelEl = document.getElementById('leaderboardLevel');
+  const LEVEL_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+
+  let level = 'medium';
+  let rows, cols, mineTotal;
+  let board = [];
+  let revealedCount = 0;
+  let flagCount = 0;
+  let gameOver = false;
+  let started = false;
+  let timerInterval = null;
+  let seconds = 0;
+  let longPressTimer = null;
+  let longPressFired = false;
+  let tapMode = 'reveal'; // 'reveal' or 'flag' — which action a single tap performs
+  let zoomLevel = 1;
+  let panX = 0;
+  let panY = 0;
+
+  function pad3(n) {
+    n = Math.max(0, Math.min(999, n));
+    return String(n).padStart(3, '0');
+  }
+
+  function clampPan(x, y) {
+    const vw = gridViewport.clientWidth;
+    const vh = gridViewport.clientHeight;
+    const gw = gridEl.offsetWidth * zoomLevel;
+    const gh = gridEl.offsetHeight * zoomLevel;
+    let minX, maxX, minY, maxY;
+    if (gw <= vw) { minX = maxX = (vw - gw) / 2; } else { minX = vw - gw; maxX = 0; }
+    if (gh <= vh) { minY = maxY = (vh - gh) / 2; } else { minY = vh - gh; maxY = 0; }
+    return {
+      x: Math.min(maxX, Math.max(minX, x)),
+      y: Math.min(maxY, Math.max(minY, y))
+    };
+  }
+
+  function applyTransform() {
+    gridEl.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+  }
+
+  function setPan(x, y) {
+    const clamped = clampPan(x, y);
+    panX = clamped.x;
+    panY = clamped.y;
+    applyTransform();
+  }
+
+  function setZoom(z) {
+    zoomLevel = Math.round(Math.min(3, Math.max(1, z)) * 100) / 100;
+    zoomLabel.textContent = Math.round(zoomLevel * 100) + '%';
+    setPan(panX, panY);
+  }
+
+  function resetZoom() {
+    panX = 0;
+    panY = 0;
+    setZoom(1);
+  }
+
+  function initLevel(lv) {
+    level = lv;
+    const cfg = LEVELS[lv];
+    rows = cfg.rows; cols = cfg.cols; mineTotal = cfg.mines;
+    diffBtns.forEach(b => b.classList.toggle('active', b.dataset.level === lv));
+    newGame();
+  }
+
+  function newGame() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    seconds = 0;
+    started = false;
+    gameOver = false;
+    revealedCount = 0;
+    flagCount = 0;
+    timerEl.textContent = pad3(0);
+    mineCountEl.textContent = pad3(mineTotal);
+    faceBtn.textContent = '🙂';
+    statusLine.textContent = tapMode === 'flag' ? 'Tap to flag · hold to reveal' : 'Tap to reveal · hold to flag';
+    statusLine.className = 'status-line';
+    renderLeaderboard();
+    resetZoom();
+
+    board = [];
+    for (let r = 0; r < rows; r++) {
+      const row = [];
+      for (let c = 0; c < cols; c++) {
+        row.push({ mine: false, revealed: false, flagged: false, adj: 0, el: null });
+      }
+      board.push(row);
+    }
+
+    gridEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    gridEl.innerHTML = '';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        attachCellEvents(cell, r, c);
+        gridEl.appendChild(cell);
+        board[r][c].el = cell;
+      }
+    }
+  }
+
+  function placeMines(excludeR, excludeC) {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        board[r][c].mine = false;
+        board[r][c].adj = 0;
+      }
+    }
+    let placed = 0;
+    while (placed < mineTotal) {
+      const r = Math.floor(Math.random() * rows);
+      const c = Math.floor(Math.random() * cols);
+      if (Math.abs(r - excludeR) <= 1 && Math.abs(c - excludeC) <= 1) continue;
+      if (board[r][c].mine) continue;
+      board[r][c].mine = true;
+      placed++;
+    }
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (board[r][c].mine) continue;
+        let count = 0;
+        forEachNeighbor(r, c, (nr, nc) => { if (board[nr][nc].mine) count++; });
+        board[r][c].adj = count;
+      }
+    }
+  }
+
+  // --- No-guess board generation -------------------------------------
+  // Places mines repeatedly until a layout is found that can be fully
+  // solved using pure logic (no 50/50 guesses) from the first click,
+  // using single-cell deduction + subset deduction + global mine-count
+  // deduction. Falls back to the last attempt if none is found in time.
+
+  function simFloodReveal(revealed, startR, startC) {
+    const stack = [[startR, startC]];
+    while (stack.length) {
+      const [r, c] = stack.pop();
+      if (revealed[r][c]) continue;
+      revealed[r][c] = true;
+      if (board[r][c].adj === 0) {
+        forEachNeighbor(r, c, (nr, nc) => { if (!revealed[nr][nc]) stack.push([nr, nc]); });
+      }
+    }
+  }
+
+  function isSolvable(firstR, firstC) {
+    const revealed = Array.from({ length: rows }, () => new Array(cols).fill(false));
+    const flagged = Array.from({ length: rows }, () => new Array(cols).fill(false));
+    simFloodReveal(revealed, firstR, firstC);
+    const totalSafe = rows * cols - mineTotal;
+
+    for (let guard = 0; guard < rows * cols + 5; guard++) {
+      let progress = false;
+
+      const constraints = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (!revealed[r][c] || board[r][c].adj === 0) continue;
+          const cells = [];
+          let flagCt = 0;
+          forEachNeighbor(r, c, (nr, nc) => {
+            if (!revealed[nr][nc]) {
+              if (flagged[nr][nc]) flagCt++;
+              else cells.push([nr, nc]);
+            }
+          });
+          if (cells.length > 0) constraints.push({ cells, count: board[r][c].adj - flagCt });
+        }
+      }
+
+      for (const con of constraints) {
+        if (con.count === 0) {
+          for (const [nr, nc] of con.cells) { if (!revealed[nr][nc]) { simFloodReveal(revealed, nr, nc); progress = true; } }
+        } else if (con.count === con.cells.length) {
+          for (const [nr, nc] of con.cells) { if (!flagged[nr][nc]) { flagged[nr][nc] = true; progress = true; } }
+        }
+      }
+      if (progress) continue;
+
+      for (let i = 0; i < constraints.length; i++) {
+        for (let j = 0; j < constraints.length; j++) {
+          if (i === j) continue;
+          const A = constraints[i], B = constraints[j];
+          if (A.cells.length >= B.cells.length) continue;
+          const isSubset = A.cells.every(([ar, ac]) => B.cells.some(([br, bc]) => br === ar && bc === ac));
+          if (!isSubset) continue;
+          const aSet = new Set(A.cells.map(([ar, ac]) => ar + '_' + ac));
+          const diffCells = B.cells.filter(([br, bc]) => !aSet.has(br + '_' + bc));
+          const diffCount = B.count - A.count;
+          if (diffCells.length === 0) continue;
+          if (diffCount === 0) {
+            for (const [nr, nc] of diffCells) { if (!revealed[nr][nc]) { simFloodReveal(revealed, nr, nc); progress = true; } }
+          } else if (diffCount === diffCells.length) {
+            for (const [nr, nc] of diffCells) { if (!flagged[nr][nc]) { flagged[nr][nc] = true; progress = true; } }
+          }
+        }
+      }
+      if (progress) continue;
+
+      let flaggedCount = 0;
+      const hidden = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (flagged[r][c]) flaggedCount++;
+          else if (!revealed[r][c]) hidden.push([r, c]);
+        }
+      }
+      const remainingMines = mineTotal - flaggedCount;
+      if (remainingMines === 0 && hidden.length > 0) {
+        for (const [nr, nc] of hidden) simFloodReveal(revealed, nr, nc);
+        progress = true;
+      } else if (remainingMines === hidden.length && hidden.length > 0) {
+        for (const [nr, nc] of hidden) flagged[nr][nc] = true;
+        progress = true;
+      }
+      if (!progress) break;
+    }
+
+    let revealedCount = 0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (revealed[r][c]) revealedCount++;
+    return revealedCount === totalSafe;
+  }
+
+  function generateSolvableBoard(firstR, firstC) {
+    const cellTotal = rows * cols;
+    const maxAttempts = cellTotal > 190 ? 35 : cellTotal > 130 ? 60 : 250;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      placeMines(firstR, firstC);
+      if (isSolvable(firstR, firstC)) return;
+    }
+    // Fallback: keep the last generated layout (rare, only on dense boards).
+  }
+
+  function forEachNeighbor(r, c, fn) {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) fn(nr, nc);
+      }
+    }
+  }
+
+  function startTimer() {
+    if (timerInterval) return;
+    timerInterval = setInterval(() => {
+      seconds++;
+      timerEl.textContent = pad3(seconds);
+    }, 1000);
+  }
+
+  function reveal(r, c) {
+    if (gameOver) return;
+    const cell = board[r][c];
+    if (cell.revealed || cell.flagged) return;
+
+    if (!started) {
+      started = true;
+      generateSolvableBoard(r, c);
+      startTimer();
+    }
+
+    floodReveal(r, c);
+    checkWin();
+  }
+
+  function floodReveal(r, c) {
+    const stack = [[r, c]];
+    while (stack.length) {
+      const [cr, cc] = stack.pop();
+      const cell = board[cr][cc];
+      if (cell.revealed || cell.flagged) continue;
+      cell.revealed = true;
+      revealedCount++;
+      renderCell(cr, cc);
+      if (cell.mine) {
+        triggerLoss(cr, cc);
+        return;
+      }
+      if (cell.adj === 0) {
+        forEachNeighbor(cr, cc, (nr, nc) => {
+          if (!board[nr][nc].revealed && !board[nr][nc].flagged) stack.push([nr, nc]);
+        });
+      }
+    }
+  }
+
+  function renderCell(r, c) {
+    const cell = board[r][c];
+    const el = cell.el;
+    el.classList.remove('pressed');
+    if (cell.flagged && !cell.revealed) {
+      el.classList.add('revealed_flag_placeholder');
+      el.textContent = '🚩';
+      el.classList.add('flagged');
+      return;
+    }
+    if (!cell.revealed) {
+      el.className = 'cell';
+      el.textContent = '';
+      return;
+    }
+    el.className = 'cell revealed';
+    if (cell.mine) {
+      el.classList.add('mine');
+      el.textContent = '💣';
+    } else if (cell.adj > 0) {
+      el.textContent = cell.adj;
+      el.classList.add('n' + cell.adj);
+    } else {
+      el.textContent = '';
+    }
+  }
+
+  function getNeighborInfo(r, c) {
+    const closed = [];
+    const flagged = [];
+    forEachNeighbor(r, c, (nr, nc) => {
+      const n = board[nr][nc];
+      if (!n.revealed) {
+        closed.push([nr, nc]);
+        if (n.flagged) flagged.push([nr, nc]);
+      }
+    });
+    return { closed, flagged };
+  }
+
+  function quickAction(r, c) {
+    if (gameOver) return;
+    const cell = board[r][c];
+    if (!cell.revealed || cell.adj === 0) return;
+
+    const { closed, flagged } = getNeighborInfo(r, c);
+    const unflaggedClosed = closed.filter(([nr, nc]) => !board[nr][nc].flagged);
+
+    if (flagged.length === cell.adj && unflaggedClosed.length > 0) {
+      // Quick clear: flags satisfy the number, open the rest
+      for (const [nr, nc] of unflaggedClosed) {
+        if (gameOver) break;
+        floodReveal(nr, nc);
+      }
+      checkWin();
+    } else if (closed.length === cell.adj && unflaggedClosed.length > 0) {
+      // Quick flag: closed neighbors match the number, flag them all
+      for (const [nr, nc] of unflaggedClosed) {
+        toggleFlag(nr, nc);
+      }
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
+  }
+
+  function toggleFlag(r, c) {
+    if (gameOver) return;
+    const cell = board[r][c];
+    if (cell.revealed) return;
+    if (!started) {
+      // allow flagging before first reveal too, just don't start timer
+    }
+    cell.flagged = !cell.flagged;
+    flagCount += cell.flagged ? 1 : -1;
+    mineCountEl.textContent = pad3(mineTotal - flagCount);
+    const el = cell.el;
+    if (cell.flagged) {
+      el.textContent = '🚩';
+      el.classList.add('flagged');
+    } else {
+      el.textContent = '';
+      el.classList.remove('flagged');
+    }
+  }
+
+  function triggerLoss(exR, exC) {
+    gameOver = true;
+    clearInterval(timerInterval);
+    timerInterval = null;
+    faceBtn.textContent = '😵';
+    statusLine.textContent = 'Boom. Mine field triggered.';
+    statusLine.className = 'status-line lose';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = board[r][c];
+        if (cell.mine && !cell.revealed) {
+          cell.revealed = true;
+          renderCell(r, c);
+        }
+        if (r === exR && c === exC) cell.el.classList.add('exploded');
+      }
+    }
+  }
+
+  function checkWin() {
+    if (gameOver) return;
+    const safeTotal = rows * cols - mineTotal;
+    if (revealedCount >= safeTotal) {
+      gameOver = true;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      faceBtn.textContent = '😎';
+      statusLine.textContent = `Cleared in ${seconds}s. Field secured.`;
+      statusLine.className = 'status-line win';
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = board[r][c];
+          if (cell.mine && !cell.flagged) {
+            cell.flagged = true;
+            cell.el.textContent = '🚩';
+            cell.el.classList.add('flagged');
+          }
+        }
+      }
+      mineCountEl.textContent = pad3(0);
+      recordWin(level, seconds);
+    }
+  }
+
+  function handleTap(r, c) {
+    if (board[r][c].revealed) {
+      quickAction(r, c);
+      return;
+    }
+    if (tapMode === 'flag') {
+      toggleFlag(r, c);
+    } else {
+      reveal(r, c);
+    }
+  }
+
+  function attachCellEvents(cell, r, c) {
+    let touchMoved = false;
+
+    cell.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 1) {
+        clearTimeout(longPressTimer);
+        cell.classList.remove('pressed');
+        touchMoved = true; // suppress this cell's own tap once fingers lift
+        return;
+      }
+      touchMoved = false;
+      longPressFired = false;
+      if (board[r][c].revealed || gameOver) return;
+      cell.classList.add('pressed');
+      longPressTimer = setTimeout(() => {
+        longPressFired = true;
+        if (tapMode === 'flag') {
+          reveal(r, c);
+        } else {
+          toggleFlag(r, c);
+        }
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 180);
+    }, { passive: true });
+
+    cell.addEventListener('touchmove', () => {
+      touchMoved = true;
+      clearTimeout(longPressTimer);
+      cell.classList.remove('pressed');
+    }, { passive: true });
+
+    cell.addEventListener('touchend', (e) => {
+      clearTimeout(longPressTimer);
+      cell.classList.remove('pressed');
+      if (touchMoved) return;
+      if (longPressFired) { e.preventDefault(); return; }
+      handleTap(r, c);
+    });
+
+    // Desktop fallback
+    cell.addEventListener('click', (e) => {
+      if ('ontouchstart' in window) return;
+      handleTap(r, c);
+    });
+    cell.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      toggleFlag(r, c);
+    });
+  }
+
+  // --- Best times leaderboard ------------------------------------------
+  // Uses window.storage when previewed as a Claude artifact, and falls
+  // back to localStorage (or in-memory) when run standalone in Safari,
+  // e.g. after "Add to Home Screen".
+
+  const memoryStore = {};
+
+  async function storageGet(key) {
+    if (window.storage && typeof window.storage.get === 'function') {
+      try {
+        const res = await window.storage.get(key, false);
+        return res ? res.value : null;
+      } catch (e) { /* fall through */ }
+    }
+    try {
+      const v = localStorage.getItem(key);
+      if (v !== null) return v;
+    } catch (e) { /* fall through */ }
+    return memoryStore[key] !== undefined ? memoryStore[key] : null;
+  }
+
+  async function storageSet(key, value) {
+    if (window.storage && typeof window.storage.set === 'function') {
+      try { await window.storage.set(key, value, false); return; } catch (e) { /* fall through */ }
+    }
+    try { localStorage.setItem(key, value); return; } catch (e) { /* fall through */ }
+    memoryStore[key] = value;
+  }
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return m > 0 ? `${m}:${String(sec).padStart(2, '0')}` : `${sec}s`;
+  }
+
+  async function loadBestTimes(lv) {
+    try {
+      const raw = await storageGet(`best-times:${lv}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function saveBestTimes(lv, times) {
+    await storageSet(`best-times:${lv}`, JSON.stringify(times));
+  }
+
+  async function renderLeaderboard() {
+    leaderboardLevelEl.textContent = LEVEL_LABELS[level];
+    const times = await loadBestTimes(level);
+    if (times.length === 0) {
+      leaderboardList.innerHTML = '<div class="leaderboard-empty">No times recorded yet — win a game!</div>';
+      return;
+    }
+    leaderboardList.innerHTML = times.map((t, i) =>
+      `<li><span>#${i + 1}</span><span>${formatTime(t)}</span></li>`
+    ).join('');
+  }
+
+  async function recordWin(lv, secondsVal) {
+    const times = await loadBestTimes(lv);
+    times.push(secondsVal);
+    times.sort((a, b) => a - b);
+    const top10 = times.slice(0, 10);
+    await saveBestTimes(lv, top10);
+    if (lv === level) {
+      const rank = top10.indexOf(secondsVal) + 1;
+      if (rank > 0 && rank <= 10) {
+        statusLine.textContent = `Cleared in ${seconds}s. #${rank} best on ${LEVEL_LABELS[lv]}!`;
+      }
+      renderLeaderboard();
+    }
+  }
+
+  modeRevealBtn.addEventListener('click', () => {
+    tapMode = 'reveal';
+    modeRevealBtn.classList.add('active');
+    modeFlagBtn.classList.remove('active');
+    if (!gameOver) statusLine.textContent = 'Tap to reveal · hold to flag';
+  });
+
+  modeFlagBtn.addEventListener('click', () => {
+    tapMode = 'flag';
+    modeFlagBtn.classList.add('active');
+    modeRevealBtn.classList.remove('active');
+    if (!gameOver) statusLine.textContent = 'Tap to flag · hold to reveal';
+  });
+
+  leaderboardBtn.addEventListener('click', () => {
+    const isHidden = leaderboardPanel.hasAttribute('hidden');
+    if (isHidden) {
+      leaderboardPanel.removeAttribute('hidden');
+      leaderboardBtn.classList.add('active');
+      renderLeaderboard();
+    } else {
+      leaderboardPanel.setAttribute('hidden', '');
+      leaderboardBtn.classList.remove('active');
+    }
+  });
+
+  zoomInBtn.addEventListener('click', () => setZoom(zoomLevel + 0.25));
+  zoomOutBtn.addEventListener('click', () => setZoom(zoomLevel - 0.25));
+  zoomResetBtn.addEventListener('click', resetZoom);
+
+  // Manual pinch-to-zoom and pan. Native browser pinch-zoom is disabled
+  // (and, on iOS, unavailable in standalone/home-screen apps regardless of
+  // viewport settings), and native scroll-based panning doesn't play well
+  // with a zoomed CSS Grid — so both gestures are tracked directly here.
+  let pinchActive = false;
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+  let panActive = false;
+  let panStartClientX = 0;
+  let panStartClientY = 0;
+  let panOriginX = 0;
+  let panOriginY = 0;
+
+  function touchDist(t1, t2) {
+    return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+  }
+
+  gridViewport.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      panActive = false;
+      pinchActive = true;
+      pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+      pinchStartZoom = zoomLevel;
+      clearTimeout(longPressTimer);
+    } else if (e.touches.length === 1 && zoomLevel > 1) {
+      panActive = true;
+      panStartClientX = e.touches[0].clientX;
+      panStartClientY = e.touches[0].clientY;
+      panOriginX = panX;
+      panOriginY = panY;
+    }
+  }, { passive: true });
+
+  gridViewport.addEventListener('touchmove', (e) => {
+    if (pinchActive && e.touches.length === 2) {
+      e.preventDefault();
+      const dist = touchDist(e.touches[0], e.touches[1]);
+      setZoom(pinchStartZoom * (dist / pinchStartDist));
+    } else if (panActive && e.touches.length === 1) {
+      const dx = e.touches[0].clientX - panStartClientX;
+      const dy = e.touches[0].clientY - panStartClientY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        e.preventDefault();
+        clearTimeout(longPressTimer);
+        setPan(panOriginX + dx, panOriginY + dy);
+      }
+    }
+  }, { passive: false });
+
+  gridViewport.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) pinchActive = false;
+    if (e.touches.length === 0) panActive = false;
+  }, { passive: true });
+
+  faceBtn.addEventListener('click', newGame);
+  diffBtns.forEach(btn => {
+    btn.addEventListener('click', () => initLevel(btn.dataset.level));
+  });
+
+  initLevel('medium');
+})();
+</script>
+
+</body>
+</html>
